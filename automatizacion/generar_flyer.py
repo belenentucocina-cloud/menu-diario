@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Genera el flyer del menú del día usando plantilla_flyer.html (diseño "Historia de Instagram").
 Uso: python3 generar_flyer.py AAAA-MM-DD"""
-import base64, csv, datetime, html, json, pathlib, sys
+import base64, csv, datetime, html, json, os, pathlib, sys, urllib.request
 from playwright.sync_api import sync_playwright
 
 AQUI = pathlib.Path(__file__).resolve().parent
@@ -41,6 +41,37 @@ def construir(dia, fila, cfg):
     return t
 
 
+def guardar_en_drive(archivo):
+    """Sube el flyer a Drive (ver apps_script_drive.gs). Si falla, avisa pero no corta:
+    el flyer ya quedó en salida/."""
+    try:
+        url, clave = os.environ.get("DRIVE_URL", ""), os.environ.get("DRIVE_CLAVE", "")
+        local = AQUI / "drive_local.json"
+        if not (url and clave) and local.exists():
+            datos = json.loads(local.read_text(encoding="utf-8"))
+            url, clave = datos.get("url", ""), datos.get("clave", "")
+        if not (url and clave):
+            raise RuntimeError("falta configurar la dirección y la clave")
+        cuerpo = json.dumps({
+            "clave": clave.strip(),
+            "nombre": archivo.name,
+            "contenido": base64.b64encode(archivo.read_bytes()).decode(),
+        }).encode()
+        pedido = urllib.request.Request(url.strip(), data=cuerpo, headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(pedido, timeout=90) as r:
+            texto = r.read().decode("utf-8", "replace")
+        try:
+            resp = json.loads(texto)
+        except ValueError:
+            raise RuntimeError("respuesta inesperada de Google; revisar la dirección y los permisos de la aplicación web")
+        if not resp.get("ok"):
+            raise RuntimeError(resp.get("error", "error desconocido"))
+        print(f"Guardado en Drive: {resp.get('url')}")
+    except Exception as e:
+        prefijo = "::warning::" if os.environ.get("GITHUB_ACTIONS") else "AVISO: "
+        print(f"{prefijo}El flyer no se guardó en Drive: {e}")
+
+
 def main():
     dia = sys.argv[1] if len(sys.argv) > 1 else datetime.date.today().isoformat()
     cfg = json.loads((AQUI / "config.json").read_text(encoding="utf-8"))
@@ -58,6 +89,7 @@ def main():
         pg.screenshot(path=str(destino))
         b.close()
     print(destino)
+    guardar_en_drive(destino)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,4 @@
+# Dirección y clave para subir a Drive: no publicar
+automatizacion/drive_local.json
+__pycache__/
+.venv/

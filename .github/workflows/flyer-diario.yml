@@ -43,6 +43,8 @@ jobs:
       - name: Generar flyer
         env:
           FECHA_INGRESADA: ${{ github.event.inputs.fecha }}
+          DRIVE_URL: ${{ secrets.DRIVE_URL }}
+          DRIVE_CLAVE: ${{ secrets.DRIVE_CLAVE }}
         run: |
           FECHA="${FECHA_INGRESADA:-$(TZ=America/Argentina/Buenos_Aires date +%F)}"
           echo "Fecha: $FECHA"
